@@ -1,0 +1,43 @@
+<div class="page">
+  <div class="card">
+    <h1>Trainings</h1>
+    <p class="sub">Create and manage trainings employees can be clocked into.</p>
+
+    <div class="form">
+      <label>Training Name</label>
+      <input [formControl]="name" placeholder="e.g. Safety Induction" />
+
+      <button class="primary" (click)="create()" [disabled]="saving || name.invalid">
+        @if (saving) { Creating… } @else { Create Training }
+      </button>
+
+      @if (name.invalid && name.touched) {
+        <div class="error">Training name is required.</div>
+      }
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Existing Trainings</h2>
+
+    @if (trainings$ | async; as trainings) {
+      @if (trainings.length === 0) {
+        <div class="empty">No trainings yet. Create one above.</div>
+      } @else {
+        <div class="list">
+          @for (t of trainings; track t.id) {
+            <div class="row">
+              <div class="title">
+                <strong>{{ t.name }}</strong>
+               
+              </div>
+              <div class="meta">
+                {{ t.createdAt | date:'mediumDate' }}
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</div>

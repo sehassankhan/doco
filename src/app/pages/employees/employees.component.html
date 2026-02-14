@@ -1,0 +1,52 @@
+<div class="employees-page">
+
+  <div class="page-header">
+    <h1>Employee Management</h1>
+  </div>
+
+  <div class="upload-card">
+    <h2>Upload Employees (Excel)</h2>
+    <input type="file"
+           (change)="onFileChange($event)"
+           accept=".xlsx,.xls,.csv" />
+  </div>
+
+  <div class="table-card">
+    <h2>Employee List</h2>
+
+    @if (employees$ | async; as employees) {
+
+      @if (employees.length === 0) {
+        <p>No employees found.</p>
+      } @else {
+
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Total Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (emp of employees; track emp.id) {
+              <tr>
+                
+                <td>{{ emp.employeeId }}</td>
+                <td>{{ emp.name }} <a [routerLink]="['/employees', emp.id]">View</a>
+</td>
+                <td>{{ emp.department }}</td>
+                <td>{{ emp.totalTimeSeconds || 0 }} sec</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+      }
+
+    }
+
+  </div>
+
+</div>

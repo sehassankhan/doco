@@ -40,3 +40,12 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Firebase local cache
+.firebase/
+
+# Environment overrides (if ever added)
+src/environments/*.local.ts
+
+# Logs (just in case)
+*.log

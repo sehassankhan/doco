@@ -1,0 +1,44 @@
+.employees-page {
+  padding: 40px;
+  background: #f7f7f7;
+  min-height: 100vh;
+}
+
+.page-header h1 {
+  font-size: 28px;
+  margin-bottom: 30px;
+}
+
+.upload-card,
+.table-card {
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+  margin-bottom: 30px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+}
+
+.upload-card input {
+  margin-top: 15px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+
+th {
+  text-align: left;
+  padding: 12px;
+  background: #f1f1f1;
+}
+
+td {
+  padding: 12px;
+  border-top: 1px solid #eee;
+}
+
+tr:hover {
+  background: #fafafa;
+}

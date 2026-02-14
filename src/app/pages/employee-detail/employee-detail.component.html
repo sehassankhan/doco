@@ -1,0 +1,102 @@
+<div class="page">
+  <a class="back" routerLink="/employees">← Back to Employees</a>
+
+  <div class="card">
+    @if (employee$ | async; as emp) {
+      <h1>{{ emp.name }}</h1>
+      <div class="meta">
+        <span class="pill">{{ emp.employeeId }}</span>
+        <span class="pill light">{{ emp.department }}</span>
+      </div>
+    } @else {
+      <h1>Employee</h1>
+      <div class="meta">
+        <span class="pill light">Not found</span>
+      </div>
+    }
+  </div>
+
+  <div class="card">
+    <h2>Training Time Spent</h2>
+
+    @if (trainingRows$ | async; as rows) {
+      @if (rows.length === 0) {
+        <div class="empty">No training records yet for this employee.</div>
+      } @else {
+        <div class="table">
+          <div class="thead">
+            <div>Training</div>
+            <div>Total Time</div>
+            <div>Status</div>
+          </div>
+
+          @for (r of rows; track r.id) {
+            <div class="trow">
+              <div class="tname">{{ r.trainingName }}</div>
+              <div class="ttime">{{ formatTime(r.totalTimeSeconds || 0) }}</div>
+
+              <div>
+                @if (r.lastClockIn) {
+                  <span class="badge">Clocked In</span>
+                } @else {
+                  <span class="badge gray">Clocked Out</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</div>
+<div class="page">
+  <a class="back" routerLink="/employees">← Back to Employees</a>
+
+  <div class="card">
+    @if (employee$ | async; as emp) {
+      <h1>{{ emp.name }}</h1>
+      <div class="meta">
+        <span class="pill">{{ emp.employeeId }}</span>
+        <span class="pill light">{{ emp.department }}</span>
+      </div>
+    } @else {
+      <h1>Employee</h1>
+      <div class="meta">
+        <span class="pill light">Not found</span>
+      </div>
+    }
+  </div>
+
+  <div class="card">
+    <h2>Training Time Spent</h2>
+
+    @if (trainingRows$ | async; as rows) {
+      @if (rows.length === 0) {
+        <div class="empty">No training records yet for this employee.</div>
+      } @else {
+        <div class="table">
+          <div class="thead">
+            <div>Training</div>
+            <div>Total Time</div>
+            <div>Status</div>
+          </div>
+
+          @for (r of rows; track r.id) {
+            <div class="trow">
+              <div class="tname">{{ r.trainingName }}</div>
+              <div class="ttime">{{ formatTime(r.totalTimeSeconds || 0) }}</div>
+
+              <div>
+                @if (r.lastClockIn) {
+                  <span class="badge">Clocked In</span>
+                } @else {
+                  <span class="badge gray">Clocked Out</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</div>

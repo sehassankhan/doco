@@ -1,0 +1,160 @@
+<div class="page">
+  <!-- Dashboard Hero -->
+  <main class="hero">
+    <!-- Left -->
+    <section class="left">
+      <h1>Training Time Tracking</h1>
+      <p>
+        Seamlessly track employee training hours. Select multiple employees,
+        check in to start, check out when done.
+      </p>
+
+      <div class="clock">
+        <div class="clock-time">{{ currentTime }}</div>
+        <div class="clock-date">{{ currentDate }}</div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Selected</div>
+          <div class="stat-value">{{ getSelectedIds().length }}</div>
+        </div>
+
+        @if (employees$ | async; as employees) {
+          <div class="stat">
+            <div class="stat-label">Employees</div>
+            <div class="stat-value">{{ employees.length }}</div>
+          </div>
+
+          <div class="stat">
+            <div class="stat-label">Clocked In</div>
+            <div class="stat-value">
+              {{ getClockedInCount(employees) }}
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Right -->
+    <aside class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="panel-icon">→</div>
+          <div>
+            <div class="panel-h">Training Check-In</div>
+            <div class="panel-sub">
+              Search and select employees to clock in.
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <div class="selected-pill">
+            Selected: <strong>{{ getSelectedIds().length }}</strong>
+          </div>
+          <button class="btn ghost" (click)="clearSelection()">Clear</button>
+        </div>
+      </div>
+      <div class="training-select">
+        <label>Training</label>
+
+        <select [formControl]="selectedTrainingId">
+          <option value="" disabled>Select a training…</option>
+
+          @if (trainings$ | async; as trainings) {
+            @for (t of trainings; track t.id) {
+              <option [value]="t.id">{{ t.name }}</option>
+            }
+          }
+        </select>
+      </div>
+      <div class="search-row">
+        <input
+          class="search"
+          type="text"
+          placeholder="Search by name, employee ID, or department…"
+          (input)="setSearch($any($event.target).value)"
+        />
+      </div>
+
+      <div class="list-wrap">
+        @if (employees$ | async; as employees) {
+          @if (employees.length === 0) {
+            <div class="empty">
+              No employees found. Go to Employees to upload a sheet.
+            </div>
+          } @else {
+            <div class="list">
+              @for (emp of employees; track emp.id) {
+                @if (
+                  emp.name.toLowerCase().includes(search().toLowerCase()) ||
+                  emp.employeeId
+                    .toLowerCase()
+                    .includes(search().toLowerCase()) ||
+                  (emp.department ?? "")
+                    .toLowerCase()
+                    .includes(search().toLowerCase())
+                ) {
+                  <label class="row">
+                    <input
+                      class="check"
+                      type="checkbox"
+                      [checked]="!!selected()[emp.id!]"
+                      (change)="
+                        toggleSelect(emp.id!, $any($event.target).checked)
+                      "
+                    />
+
+                    <div class="meta">
+                      <div class="top">
+                        <div class="title">
+                          <span class="name">{{ emp.name }}</span>
+                          <span class="pill">{{ emp.employeeId }}</span>
+                        </div>
+
+                        @if (getActiveClock(emp.id); as active) {
+                          <span class="badge">Clocked In</span>
+                        } @else {
+                          <span class="badge gray">Clocked Out</span>
+                        }
+                      </div>
+
+                      <div class="sub">
+                        <span class="dept">{{ emp.department || "—" }}</span>
+                        <span class="dot">•</span>
+                        <span class="total"
+                          >Total:
+                          {{ formatTime(emp.totalTimeSeconds || 0) }}</span
+                        >
+                      </div>
+                    </div>
+                  </label>
+                }
+              }
+            </div>
+          }
+        }
+      </div>
+
+      <div class="panel-foot">
+        <button
+          class="btn primary"
+          (click)="clockInSelected()"
+          [disabled]="getSelectedIds().length === 0"
+        >
+          Clock In Selected
+          <span class="count">({{ getSelectedIds().length }})</span>
+        </button>
+
+        <button
+          class="btn outline"
+          (click)="clockOutSelected()"
+          [disabled]="getSelectedIds().length === 0"
+        >
+          Clock Out Selected
+        </button>
+      </div>
+    </aside>
+  </main>
+</div>
