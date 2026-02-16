@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
+import { AuthService } from './services/auth.service';
 
 @Component({
   selector: 'app-root',
@@ -8,4 +9,13 @@ import { RouterModule } from '@angular/router';
   styleUrl: './app.component.scss'
 })
 export class AppComponent{
+  constructor(
+  private authService: AuthService,
+  private router: Router,
+  // ...other services
+) {}
+  async logout() {
+  await this.authService.logout();
+  await this.router.navigateByUrl('/login');
+}
 }

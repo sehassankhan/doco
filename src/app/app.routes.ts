@@ -3,7 +3,14 @@ import { EmployeesComponent } from './pages/employees/employees.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { TrainingsComponent } from './pages/trainings/trainings.component';
 import { EmployeeDetailComponent } from './pages/employee-detail/employee-detail.component';
+import { LoginComponent } from './pages/login/login.component';
+import { authGuard } from './guards/auth.guard';
 
-export const routes: Routes = [  { path: '', component: DashboardComponent } , { path: 'employees', component: EmployeesComponent },
- { path: 'trainings', component: TrainingsComponent }, { path: 'employees/:id', component: EmployeeDetailComponent },{ path: '**', redirectTo: '' }
+export const routes: Routes = [
+      { path: 'login', component: LoginComponent },
+    { path: '', component: DashboardComponent, canActivate: [authGuard] },
+    { path: 'employees', component: EmployeesComponent, canActivate: [authGuard] },
+    { path: 'trainings', component: TrainingsComponent , canActivate: [authGuard]},
+    { path: 'employees/:id', component: EmployeeDetailComponent, canActivate: [authGuard] },
+    { path: '**', redirectTo: '' }
 ];
