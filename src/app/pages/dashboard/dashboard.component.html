@@ -101,6 +101,7 @@
                       class="check"
                       type="checkbox"
                       [checked]="!!selected()[emp.id!]"
+                      [disabled] = "emp.status === 'inactive'"
                       (change)="
                         toggleSelect(emp.id!, $any($event.target).checked)
                       "

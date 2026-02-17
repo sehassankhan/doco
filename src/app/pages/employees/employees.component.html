@@ -1,52 +1,59 @@
-<div class="employees-page">
-
-  <div class="page-header">
-    <h1>Employee Management</h1>
-  </div>
-
-  <div class="upload-card">
+<div class="page">
+  <div class="header">
+    <h1>Employees</h1>  <div class="upload-card">
     <h2>Upload Employees (Excel)</h2>
     <input type="file"
            (change)="onFileChange($event)"
            accept=".xlsx,.xls,.csv" />
   </div>
+    <div class="pager">
+      <button class="btn" (click)="prev()" [disabled]="loading() || cursorStack().length === 0">
+        ← Prev
+      </button>
 
-  <div class="table-card">
-    <h2>Employee List</h2>
-
-    @if (employees$ | async; as employees) {
-
-      @if (employees.length === 0) {
-        <p>No employees found.</p>
-      } @else {
-
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Name</th>
-              <th>Department</th>
-              <th>Total Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (emp of employees; track emp.id) {
-              <tr>
-                
-                <td>{{ emp.employeeId }}</td>
-                <td>{{ emp.name }} <a [routerLink]="['/employees', emp.id]">View</a>
-</td>
-                <td>{{ emp.department }}</td>
-                <td>{{ emp.totalTimeSeconds || 0 }} sec</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-
-      }
-
-    }
-
+      <button class="btn" (click)="next()" [disabled]="loading() || !nextCursor()">
+        Next →
+      </button>
+    </div>
+    
   </div>
 
+  @if (error()) {
+    <div class="error">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="loading">Loading…</div>
+  } @else {
+    @if (employees().length === 0) {
+      <div class="empty">No employees found.</div>
+    } @else {
+      <div class="table">
+        <div class="thead">
+          <div>ID</div>
+          <div>Name</div>
+          <div>Department</div>
+          <div>Status</div>
+        </div>
+
+        @for (emp of employees(); track emp.id) {
+          <div class="trow">
+            <div class="mono">{{ emp.employeeId }}</div>
+            <div class="name"> <a [routerLink]="['/employees', emp.id]">{{ emp.name }}</a></div>
+            <div>{{ emp.department }}</div>
+
+            <div>
+              @if (emp.status === 'active') {
+                <span class="badge active">Active</span>
+              } @else {
+                <span class="badge inactive">Inactive</span>
+              }
+            </div>
+
+          </div>
+        }
+      </div>
+    }
+  }
 </div>
+

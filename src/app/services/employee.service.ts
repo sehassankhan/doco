@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { Firestore, collection, collectionData, doc, updateDoc, getDocs, query, where, addDoc, writeBatch, getDoc, docData } from '@angular/fire/firestore';
+import { Firestore, collection, collectionData, doc, updateDoc, getDocs, query, where, addDoc, writeBatch, getDoc, docData, QueryDocumentSnapshot, DocumentData, orderBy, startAfter, limit } from '@angular/fire/firestore';
 import { Observable } from 'rxjs';
+export type EmployeeStatus = 'active' | 'inactive';
 
 export interface Employee {
   id?: string;
@@ -9,6 +10,14 @@ export interface Employee {
   department: string;
   totalTimeSeconds: number;
   lastClockIn?: number; // optional (clocked in if present)
+  status: EmployeeStatus; // NEW
+
+}
+export type EmployeeCursor = QueryDocumentSnapshot<DocumentData> | null;
+
+export interface EmployeePage {
+  employees: Employee[];
+  nextCursor: EmployeeCursor;
 }
 
 @Injectable({
@@ -17,45 +26,99 @@ export interface Employee {
 export class EmployeeService {
 
   private employeesCollection;
- private firestore = inject(Firestore);
+  private firestore = inject(Firestore);
 
   constructor() {
     this.employeesCollection = collection(this.firestore, 'employees');
   }
- 
 
-  async addEmployeeIfNotExists(employee: Employee) {
+
+   // ✅ Daily sheet contains ONLY ACTIVE employees
+  async syncEmployeesFromSheet(activeEmployeesFromSheet: Array<Pick<Employee, 'employeeId' | 'name' | 'department' | 'status'>>): Promise<void> {
+    const now = Date.now();
+    const syncId = new Date().toISOString().slice(0, 10); // e.g. 2026-02-16
+
+    // 1) Load all existing employees once
     const employeesRef = collection(this.firestore, 'employees');
+    const existingSnap = await getDocs(employeesRef);
 
-    const q = query(
-      employeesRef,
-      where('employeeId', '==', employee.employeeId)
+    // Map existing by employeeId for quick lookup
+    const existingByEmployeeId = new Map<string, { docId: string; data: any }>();
+    for (const d of existingSnap.docs) {
+      const data = d.data() as any;
+      const empId = String(data.employeeId ?? '').trim();
+      if (empId) existingByEmployeeId.set(empId, { docId: d.id, data });
+    }
+
+    // 2) Build a set of ACTIVE employeeIds from sheet
+    const activeIds = new Set(
+      activeEmployeesFromSheet
+        .map(e => String(e.employeeId ?? '').trim())
+        .filter(Boolean)
     );
 
-    const snapshot = await getDocs(q);
+    // 3) Batch updates/inserts
+    const batch = writeBatch(this.firestore);
 
-    if (snapshot.empty) {
-      await addDoc(employeesRef, {
-        ...employee,
-        totalTimeSeconds: 0,
-        lastClockIn: null
-      });
+    // 3a) Upsert ACTIVE employees from sheet
+    for (const emp of activeEmployeesFromSheet) {
+      const employeeId = String(emp.employeeId ?? '').trim();
+      if (!employeeId) continue;
+
+      const payload = {
+        employeeId,
+        name: String(emp.name ?? '').trim(),
+        department: String(emp.department ?? '').trim(),
+        status: (emp.status ?? 'active') as EmployeeStatus, // should be 'active'
+        lastSyncedAt: now,
+        lastSyncId: syncId,
+        updatedAt: now,
+      };
+
+      const existing = existingByEmployeeId.get(employeeId);
+
+      if (existing) {
+        // Update profile/status only — keep history fields intact
+        batch.update(doc(this.firestore, `employees/${existing.docId}`), payload);
+      } else {
+        // Create new employee (initialize tracking fields)
+        const newRef = doc(collection(this.firestore, 'employees')); // generate doc id
+        batch.set(newRef, {
+          ...payload,
+          totalTimeSeconds: 0,
+          lastClockIn: null,
+          createdAt: now,
+        });
+      }
     }
+
+    // 3b) Mark anyone NOT in sheet as inactive (keep history)
+    for (const [employeeId, existing] of existingByEmployeeId.entries()) {
+      if (!activeIds.has(employeeId)) {
+        // Only update if they aren't already inactive (optional optimization)
+        if (existing.data?.status !== 'inactive') {
+          batch.update(doc(this.firestore, `employees/${existing.docId}`), {
+            status: 'inactive',
+            lastSyncedAt: now,
+            lastSyncId: syncId,
+            updatedAt: now,
+          });
+        }
+      }
+    }
+
+    // 4) Commit batch
+    await batch.commit();
   }
 
-  async bulkAddEmployees(employees: Employee[]) {
-    for (const emp of employees) {
-      await this.addEmployeeIfNotExists(emp);
-    }
-  }
   getEmployees(): Observable<Employee[]> {
     return collectionData(this.employeesCollection, { idField: 'id' }) as Observable<Employee[]>;
   }
- getEmployeeByDocId(docId: string): Observable<Employee> {
+  getEmployeeByDocId(docId: string): Observable<Employee> {
     const ref = doc(this.firestore, `employees/${docId}`);
     return docData(ref, { idField: 'id' }) as Observable<Employee>;
   }
-   async clockIn(employeeDocIds: string[]): Promise<void> {
+  async clockIn(employeeDocIds: string[]): Promise<void> {
     const now = Date.now();
     const batch = writeBatch(this.firestore);
 
@@ -96,8 +159,34 @@ export class EmployeeService {
       });
 
     }
-        await batch.commit();
+    await batch.commit();
 
   }
 
+  async getEmployeesPage(pageSize: number, cursor: EmployeeCursor): Promise<EmployeePage> {
+    const ref = collection(this.firestore, 'employees');
+
+    const q = cursor
+      ? query(ref, orderBy('employeeId'), startAfter(cursor), limit(pageSize))
+      : query(ref, orderBy('employeeId'), limit(pageSize));
+
+    const snap = await getDocs(q);
+
+    const employees: Employee[] = snap.docs.map((d) => {
+      const data = d.data() as any;
+      return {
+        id: d.id,
+        employeeId: data.employeeId ?? '',
+        name: data.name ?? '',
+        department: data.department ?? '',
+        status: (data.status ?? 'active') as 'active' | 'inactive',
+        totalTimeSeconds: data.totalTimeSeconds ?? 0,
+        lastClockIn: data.lastClockIn ?? undefined,
+      };
+    });
+
+    const nextCursor = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
+
+    return { employees, nextCursor };
+  }
 }
