@@ -47,9 +47,21 @@ export class EmployeesComponent implements OnInit {
         this.applyFilters();
       });
   }
+
   onSearchInput(value: string) {
     this.searchInput$.next(value.trim());
   }
+
+  onSearchByChange(value: 'name' | 'employeeId') {
+  this.searchBy.set(value);
+  this.applyFilters();
+}
+
+  onStatusChange(value: 'all' | 'active' | 'inactive') {
+    this.statusFilter.set(value);
+    this.applyFilters();
+  }
+
   async loadFirst() {
     this.cursorStack.set([]);
     this.cursor.set(null);
@@ -129,4 +141,36 @@ export class EmployeesComponent implements OnInit {
     this.cursor.set(null);
     this.loadPage();
   }
+
+  async exportToExcel() {
+  if (this.loading()) return;
+
+  const employees = this.employees();
+
+  if (!employees.length) {
+    alert('No employees to export');
+    return;
+  }
+
+  const exportData = employees.map(e => ({
+    EmployeeID: e.employeeId,
+    Name: e.name,
+    Department: e.department,
+    Status: e.status,
+    TotalTimeSeconds: e.totalTimeSeconds ?? 0,
+    LastClockIn: e.lastClockIn
+      ? new Date(e.lastClockIn).toLocaleString()
+      : ''
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+  const workbook = XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Employees');
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  XLSX.writeFile(workbook, `employees_export_${today}.xlsx`);
+}
+
 }

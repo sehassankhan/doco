@@ -92,7 +92,7 @@
                   emp.employeeId
                     .toLowerCase()
                     .includes(search().toLowerCase()) ||
-                  (emp.department ?? "")
+                  (emp.department ? emp.department.toLowerCase() : " ")
                     .toLowerCase()
                     .includes(search().toLowerCase())
                 ) {

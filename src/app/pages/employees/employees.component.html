@@ -1,25 +1,15 @@
 <div class="page">
   <div class="toolbar">
     <div class="searchbox">
-      <input
-        class="search"
-        placeholder="Search employees..."
-        (input)="onSearchInput($any($event.target).value)"
-      />
+      <input class="search" placeholder="Search employees..." (input)="onSearchInput($any($event.target).value)" />
 
-      <select
-        class="select"
-        (change)="searchBy.set($any($event.target).value); applyFilters()"
-      >
+      <select class="select" (change)="onSearchByChange($any($event.target).value)">
         <option value="name">Name</option>
         <option value="employeeId">Employee ID</option>
       </select>
     </div>
 
-    <select
-      class="select"
-      (change)="statusFilter.set($any($event.target).value); applyFilters()"
-    >
+    <select class="select" (change)="onStatusChange($any($event.target).value)">
       <option value="all">All</option>
       <option value="active" selected>Active</option>
       <option value="inactive">Inactive</option>
@@ -29,67 +19,58 @@
     <h1>Employees</h1>
     <div class="upload-card">
       <h2>Upload Employees (Excel)</h2>
-      <input
-        type="file"
-        (change)="onFileChange($event)"
-        accept=".xlsx,.xls,.csv"
-      />
+      <input type="file" (change)="onFileChange($event)" accept=".xlsx,.xls,.csv" />
     </div>
+    <button class="btn export" (click)="exportToExcel()" [disabled]="loading() || employees().length === 0">
+      Export Excel
+    </button>
     <div class="pager">
-      <button
-        class="btn"
-        (click)="prev()"
-        [disabled]="loading() || cursorStack().length === 0"
-      >
+      <button class="btn" (click)="prev()" [disabled]="loading() || cursorStack().length === 0">
         ← Prev
       </button>
 
-      <button
-        class="btn"
-        (click)="next()"
-        [disabled]="loading() || !nextCursor()"
-      >
+      <button class="btn" (click)="next()" [disabled]="loading() || !nextCursor()">
         Next →
       </button>
     </div>
   </div>
 
   @if (error()) {
-    <div class="error">{{ error() }}</div>
+  <div class="error">{{ error() }}</div>
   }
 
   @if (loading()) {
-    <div class="loading">Loading…</div>
+  <div class="loading">Loading…</div>
   } @else {
-    @if (employees().length === 0) {
-      <div class="empty">No employees found.</div>
-    } @else {
-      <div class="table">
-        <div class="thead">
-          <div>ID</div>
-          <div>Name</div>
-          <div>Department</div>
-          <div>Status</div>
-        </div>
+  @if (employees().length === 0) {
+  <div class="empty">No employees found.</div>
+  } @else {
+  <div class="table">
+    <div class="thead">
+      <div>ID</div>
+      <div>Name</div>
+      <div>Department</div>
+      <div>Status</div>
+    </div>
 
-        @for (emp of employees(); track emp.id) {
-          <div class="trow">
-            <div class="mono">{{ emp.employeeId }}</div>
-            <div class="name">
-              <a [routerLink]="['/employees', emp.id]">{{ emp.name }}</a>
-            </div>
-            <div>{{ emp.department }}</div>
+    @for (emp of employees(); track emp.id) {
+    <div class="trow">
+      <div class="mono">{{ emp.employeeId }}</div>
+      <div class="name">
+        <a [routerLink]="['/employees', emp.id]">{{ emp.name }}</a>
+      </div>
+      <div>{{ emp.department }}</div>
 
-            <div>
-              @if (emp.status === "active") {
-                <span class="badge active">Active</span>
-              } @else {
-                <span class="badge inactive">Inactive</span>
-              }
-            </div>
-          </div>
+      <div>
+        @if (emp.status === "active") {
+        <span class="badge active">Active</span>
+        } @else {
+        <span class="badge inactive">Inactive</span>
         }
       </div>
+    </div>
     }
+  </div>
+  }
   }
 </div>
