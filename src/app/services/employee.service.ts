@@ -73,10 +73,11 @@ export class EmployeeService {
 
       const payload = {
         employeeId,
+        employeeIdLower: employeeId.toLowerCase(),   // NEW
         name: String(emp.name ?? '').trim(),
-        nameLower: String(emp.name.toLowerCase()),
+        nameLower: String(emp.name ?? '').toLowerCase(), // FIXED
         department: String(emp.department ?? '').trim(),
-        status: (emp.status ?? 'active') as EmployeeStatus, // should be 'active'
+        status: (emp.status ?? 'active') as EmployeeStatus,
         lastSyncedAt: now,
         lastSyncId: syncId,
         updatedAt: now,
@@ -197,7 +198,7 @@ export class EmployeeService {
   //   return { employees, nextCursor };
   // }
 
-  async getEmployeesPageFiltered(
+async getEmployeesPageFiltered(
   pageSize: number,
   cursor: EmployeeCursor,
   qState: EmployeeQuery
@@ -213,27 +214,45 @@ export class EmployeeService {
     wheres.push(where('status', '==', qState.status));
   }
 
-  // Prefix search (searchStart <= field < searchEnd)
-  const field = qState.searchBy === 'name' ? 'name' : 'employeeId';
+  // Choose correct indexed field
+  const field =
+    qState.searchBy === 'name'
+      ? 'nameLower'
+      : 'employeeIdLower';
 
   let qFinal;
 
   if (hasSearch) {
     const end = search + '\uf8ff';
+
     qFinal = cursor
-      ? query(ref, ...wheres, orderBy(field), where(field, '>=', search), where(field, '<=', end), startAfter(cursor), limit(pageSize))
-      : query(ref, ...wheres, orderBy(field), where(field, '>=', search), where(field, '<=', end), limit(pageSize));
-} else {
-    // no search: order by employeeId by default
+      ? query(
+          ref,
+          ...wheres,
+          orderBy(field),
+          where(field, '>=', search),
+          where(field, '<=', end),
+          startAfter(cursor),
+          limit(pageSize)
+        )
+      : query(
+          ref,
+          ...wheres,
+          orderBy(field),
+          where(field, '>=', search),
+          where(field, '<=', end),
+          limit(pageSize)
+        );
+  } else {
+    // default sort
     qFinal = cursor
-      ? query(ref, ...wheres, orderBy('employeeId'), startAfter(cursor), limit(pageSize))
-      : query(ref, ...wheres, orderBy('employeeId'), limit(pageSize));
+      ? query(ref, ...wheres, orderBy('employeeIdLower'), startAfter(cursor), limit(pageSize))
+      : query(ref, ...wheres, orderBy('employeeIdLower'), limit(pageSize));
   }
 
   const snap = await getDocs(qFinal);
 
   const employees: Employee[] = snap.docs.map(d => {
-
     const data = d.data() as any;
     return {
       id: d.id,
@@ -246,9 +265,12 @@ export class EmployeeService {
     };
   });
 
-  const nextCursor = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
+  const nextCursor = snap.docs.length
+    ? snap.docs[snap.docs.length - 1]
+    : null;
 
   return { employees, nextCursor };
 }
+
 
 }
