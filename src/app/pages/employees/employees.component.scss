@@ -61,3 +61,33 @@
 
 .error { margin-top: 14px; color: #b91c1c; font-weight: 700; }
 .loading, .empty { margin-top: 14px; color: #666; }
+.toolbar {
+  margin-top: 14px;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.searchbox {
+  display: flex;
+  gap: 10px;
+  flex: 1;
+  min-width: 320px;
+}
+
+.search {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e6e6e6;
+  outline: none;
+  background: #fff;
+}
+
+.select {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e6e6e6;
+  background: #fff;
+}

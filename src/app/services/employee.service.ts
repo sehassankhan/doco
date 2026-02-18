@@ -13,6 +13,12 @@ export interface Employee {
   status: EmployeeStatus; // NEW
 
 }
+
+export interface EmployeeQuery {
+  status: 'all' | 'active' | 'inactive';
+  search: string; // name or employeeId
+  searchBy: 'name' | 'employeeId';
+}
 export type EmployeeCursor = QueryDocumentSnapshot<DocumentData> | null;
 
 export interface EmployeePage {
@@ -68,6 +74,7 @@ export class EmployeeService {
       const payload = {
         employeeId,
         name: String(emp.name ?? '').trim(),
+        nameLower: String(emp.name.toLowerCase()),
         department: String(emp.department ?? '').trim(),
         status: (emp.status ?? 'active') as EmployeeStatus, // should be 'active'
         lastSyncedAt: now,
@@ -163,30 +170,85 @@ export class EmployeeService {
 
   }
 
-  async getEmployeesPage(pageSize: number, cursor: EmployeeCursor): Promise<EmployeePage> {
-    const ref = collection(this.firestore, 'employees');
+  // async getEmployeesPage(pageSize: number, cursor: EmployeeCursor): Promise<EmployeePage> {
+  //   const ref = collection(this.firestore, 'employees');
 
-    const q = cursor
-      ? query(ref, orderBy('employeeId'), startAfter(cursor), limit(pageSize))
-      : query(ref, orderBy('employeeId'), limit(pageSize));
+  //   const q = cursor
+  //     ? query(ref, orderBy('employeeId'), startAfter(cursor), limit(pageSize))
+  //     : query(ref, orderBy('employeeId'), limit(pageSize));
 
-    const snap = await getDocs(q);
+  //   const snap = await getDocs(q);
 
-    const employees: Employee[] = snap.docs.map((d) => {
-      const data = d.data() as any;
-      return {
-        id: d.id,
-        employeeId: data.employeeId ?? '',
-        name: data.name ?? '',
-        department: data.department ?? '',
-        status: (data.status ?? 'active') as 'active' | 'inactive',
-        totalTimeSeconds: data.totalTimeSeconds ?? 0,
-        lastClockIn: data.lastClockIn ?? undefined,
-      };
-    });
+  //   const employees: Employee[] = snap.docs.map((d) => {
+  //     const data = d.data() as any;
+  //     return {
+  //       id: d.id,
+  //       employeeId: data.employeeId ?? '',
+  //       name: data.name ?? '',
+  //       department: data.department ?? '',
+  //       status: (data.status ?? 'active') as 'active' | 'inactive',
+  //       totalTimeSeconds: data.totalTimeSeconds ?? 0,
+  //       lastClockIn: data.lastClockIn ?? undefined,
+  //     };
+  //   });
 
-    const nextCursor = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
+  //   const nextCursor = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
 
-    return { employees, nextCursor };
+  //   return { employees, nextCursor };
+  // }
+
+  async getEmployeesPageFiltered(
+  pageSize: number,
+  cursor: EmployeeCursor,
+  qState: EmployeeQuery
+): Promise<EmployeePage> {
+
+  const ref = collection(this.firestore, 'employees');
+
+  const search = (qState.search ?? '').trim().toLowerCase();
+  const hasSearch = search.length > 0;
+  const wheres: any[] = [];
+
+  if (qState.status !== 'all') {
+    wheres.push(where('status', '==', qState.status));
   }
+
+  // Prefix search (searchStart <= field < searchEnd)
+  const field = qState.searchBy === 'name' ? 'name' : 'employeeId';
+
+  let qFinal;
+
+  if (hasSearch) {
+    const end = search + '\uf8ff';
+    qFinal = cursor
+      ? query(ref, ...wheres, orderBy(field), where(field, '>=', search), where(field, '<=', end), startAfter(cursor), limit(pageSize))
+      : query(ref, ...wheres, orderBy(field), where(field, '>=', search), where(field, '<=', end), limit(pageSize));
+} else {
+    // no search: order by employeeId by default
+    qFinal = cursor
+      ? query(ref, ...wheres, orderBy('employeeId'), startAfter(cursor), limit(pageSize))
+      : query(ref, ...wheres, orderBy('employeeId'), limit(pageSize));
+  }
+
+  const snap = await getDocs(qFinal);
+
+  const employees: Employee[] = snap.docs.map(d => {
+
+    const data = d.data() as any;
+    return {
+      id: d.id,
+      employeeId: data.employeeId ?? '',
+      name: data.name ?? '',
+      department: data.department ?? '',
+      status: (data.status ?? 'active') as any,
+      totalTimeSeconds: data.totalTimeSeconds ?? 0,
+      lastClockIn: data.lastClockIn ?? null
+    };
+  });
+
+  const nextCursor = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
+
+  return { employees, nextCursor };
+}
+
 }

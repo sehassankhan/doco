@@ -1,9 +1,10 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { EmployeeService, Employee, EmployeeCursor } from '../../services/employee.service';
-import { Observable } from 'rxjs';
+import { debounceTime, distinctUntilChanged, Observable, Subject } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-employees',
@@ -12,35 +13,62 @@ import { RouterLink } from '@angular/router';
   templateUrl: './employees.component.html',
   styleUrls: ['./employees.component.scss']
 })
-export class EmployeesComponent implements OnInit{
-pageSize = 2;
+export class EmployeesComponent implements OnInit {
+  pageSize = 25;
+  private destroyRef = inject(DestroyRef);
 
- employees = signal<Employee[]>([]);
+  employees = signal<Employee[]>([]);
   loading = signal(false);
   error = signal<string>('');
+  search = signal('');
+  searchBy = signal<'name' | 'employeeId'>('name');
+  statusFilter = signal<'all' | 'active' | 'inactive'>('active'); // default active
 
-    // pagination state
+
+  // pagination state
   cursorStack = signal<EmployeeCursor[]>([]); // history for "Prev"
   cursor = signal<EmployeeCursor>(null);      // current "startAfter" cursor
   nextCursor = signal<EmployeeCursor>(null);  // cursor to go next
+  private searchInput$ = new Subject<string>();
 
   constructor(private employeeService: EmployeeService) {
   }
   ngOnInit(): void {
-    this.loadFirst();
+        this.loadFirst();
+
+    this.searchInput$
+      .pipe(
+        debounceTime(300),        // wait 300ms after typing stops
+        distinctUntilChanged(),   // ignore same value
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((value) => {
+        this.search.set(value);
+        this.applyFilters();
+      });
   }
-async loadFirst() {
+  onSearchInput(value: string) {
+    this.searchInput$.next(value.trim());
+  }
+  async loadFirst() {
     this.cursorStack.set([]);
     this.cursor.set(null);
     await this.loadPage();
   }
 
-    async loadPage() {
+  async loadPage() {
     this.loading.set(true);
     this.error.set('');
     try {
-      const res = await this.employeeService.getEmployeesPage(this.pageSize, this.cursor());
-      this.employees.set(res.employees);
+      const res = await this.employeeService.getEmployeesPageFiltered(
+        this.pageSize,
+        this.cursor(),
+        {
+          status: this.statusFilter(),
+          search: this.search(),
+          searchBy: this.searchBy()
+        }
+      ); this.employees.set(res.employees);
       this.nextCursor.set(res.nextCursor);
     } catch (e: any) {
       this.error.set(e?.message ?? 'Failed to load employees');
@@ -48,7 +76,7 @@ async loadFirst() {
       this.loading.set(false);
     }
   }
- async next() {
+  async next() {
     const nc = this.nextCursor();
     if (!nc) return;
 
@@ -78,20 +106,27 @@ async loadFirst() {
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const data = XLSX.utils.sheet_to_json(sheet);
 
-    const employees: Employee[] = data
-  .filter((row: any) => row.employeeId && row.name)
-  .map((row: any) => ({
-    employeeId: String(row.employeeId).trim(),
-    name: String(row.name).trim(),
-    department: row.department ? String(row.department).trim() : '',
-    totalTimeSeconds: 0,
-    status: row.status
-  }));
+      const employees: Employee[] = data
+        .filter((row: any) => row.employeeId && row.name)
+        .map((row: any) => ({
+          employeeId: String(row.employeeId).trim(),
+          name: String(row.name).trim(),
+          department: row.department ? String(row.department).trim() : '',
+          totalTimeSeconds: 0,
+          status: row.status
+        }));
 
       await this.employeeService.syncEmployeesFromSheet(employees);
       alert('Upload complete');
     };
 
     reader.readAsBinaryString(file);
+  }
+
+  applyFilters() {
+    // reset pagination and reload
+    this.cursorStack.set([]);
+    this.cursor.set(null);
+    this.loadPage();
   }
 }
